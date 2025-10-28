@@ -10,7 +10,8 @@ sys.path.insert(0, str(project_root))
 
 from dotenv import load_dotenv
 from langchain.tools import tool
-from langchain_google_genai import ChatGoogleGenerativeAI
+# from langchain_google_genai import ChatGoogleGenerativeAI
+import google.generativeai as genai
 from langchain.messages import ToolMessage, HumanMessage
 from typing import Literal, TypedDict, Annotated
 from langgraph.graph import StateGraph, START, END, add_messages
@@ -18,6 +19,7 @@ from agents.analysts.fundamentals_analyst import create_fundamentals_analyst
 
 # Load environment variables
 load_dotenv()
+genai.configure(api_key=os.getenv("GOOGLE_API_KEY"))
 
 # Define custom state that extends MessagesState
 class FundamentalsState(TypedDict):
@@ -28,8 +30,8 @@ class FundamentalsState(TypedDict):
 
 
 #define the model
-model = ChatGoogleGenerativeAI(model="gemini-2.0-flash-lite")
-
+#model = ChatGoogleGenerativeAI(model="gemini-2.0-flash-lite")
+model = genai.GenerativeModel("gemini-2.5-flash")
 # Import tools
 from utils.agent_tools.fundamental_data_tools import (
     get_balance_sheet,
@@ -73,18 +75,25 @@ def tool_node(state: dict):
 
 
 # Conditional edge function to route to the tool node or end based upon whether the LLM made a tool call
+# def should_continue(state: FundamentalsState) -> Literal["tool_node", "__end__"]:
+#     """Decide if we should continue the loop or stop based upon whether the LLM made a tool call"""
+
+#     messages = state["messages"]
+#     last_message = messages[-1]
+
+#     # If the LLM makes a tool call, then perform an action
+#     if last_message.tool_calls:
+#         return "tool_node"
+
+#     # Otherwise, we stop (reply to the user)
+#     return "__end__"
 def should_continue(state: FundamentalsState) -> Literal["tool_node", "__end__"]:
-    """Decide if we should continue the loop or stop based upon whether the LLM made a tool call"""
-
-    messages = state["messages"]
-    last_message = messages[-1]
-
-    # If the LLM makes a tool call, then perform an action
-    if last_message.tool_calls:
-        return "tool_node"
-
-    # Otherwise, we stop (reply to the user)
+    """
+    For Gemini: no tool-calling system is active.
+    So we always stop after generating the report.
+    """
     return "__end__"
+
 
 # Step 6: Build agent
 
