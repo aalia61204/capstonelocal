@@ -1,11 +1,15 @@
-import requests
 import os
+import requests
 from datetime import datetime, timedelta
+from dotenv import load_dotenv
 
-API_KEY = os.getenv("ALPHAVANTAGE_API_KEY")
+# Ensure environment variables are loaded
+load_dotenv()
 
 def get_recent_news(company, days=7):
     """Fetch recent financial news for the given company using AlphaVantage."""
+    API_KEY = os.getenv("ALPHAVANTAGE_API_KEY")  # ✅ moved inside the function
+
     if not API_KEY:
         return "⚠️ No ALPHAVANTAGE_API_KEY set."
 
@@ -28,8 +32,5 @@ def get_recent_news(company, days=7):
         if datetime.strptime(item["time_published"][:8], "%Y%m%d") >= cutoff
     ]
 
-    # Format text for Gemini
-    formatted = "\n".join(
-        [f"- {n['title']} ({n['time_published']}) – {n['summary']}" for n in recent]
-    )
-    return formatted or "No recent news within time window."
+    # Return a list of dictionaries (for FinBERT & Gemini)
+    return recent
