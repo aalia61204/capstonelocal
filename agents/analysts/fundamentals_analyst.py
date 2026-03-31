@@ -72,6 +72,9 @@
 #         }
 
 #     return fundamentals_analyst_node
+from dotenv import load_dotenv
+from langchain.messages import HumanMessage, AIMessage
+
 from utils.agent_tools.fundamental_data_tools import (
     get_balance_sheet,
     get_cashflow,
@@ -83,18 +86,20 @@ from utils.agent_tools.fundamental_data_tools import (
     get_income_statement,
     get_splits,
 )
-import google.generativeai as genai
-from dotenv import load_dotenv
-import os
 
-# Load environment variables
 load_dotenv()
+
+
+def _tool_name(t):
+    # Works for LangChain StructuredTool, plain functions, callables
+    return getattr(t, "name", None) or getattr(t, "__name__", None) or t.__class__.__name__
+
 
 def create_fundamentals_analyst(llm):
     def fundamentals_analyst_node(state):
         current_date = state["trade_date"]
         ticker = state["company_of_interest"]
-        company_name = state["company_of_interest"]
+        company_name = ticker
 
         tools = [
             get_fundamentals,
@@ -108,35 +113,33 @@ def create_fundamentals_analyst(llm):
             get_dividends,
         ]
 
-        # Build the system prompt text
+        tool_names = ", ".join(_tool_name(t) for t in tools)
+
         prompt_text = f"""
-        You are a financial research analyst tasked with analyzing the *fundamental information* 
-        about a company ({company_name}) as of {current_date}.
+You are a financial research analyst tasked with analyzing the *fundamental information*
+about a company ({company_name}) as of {current_date}.
 
-        Please write a comprehensive, detailed report covering:
-        - Financial statements (income statement, balance sheet, cash flow)
-        - Company profile and historical performance
-        - Key ratios (P/E, P/B, dividend yield, etc.)
-        - Analyst estimates, earnings trends, and dividends
-        - Stock splits or recent financial events
+Please write a comprehensive, detailed report covering:
+- Financial statements (income statement, balance sheet, cash flow)
+- Company profile and historical performance
+- Key ratios (P/E, P/B, dividend yield, etc.)
+- Analyst estimates, earnings trends, and dividends
+- Stock splits or recent financial events
 
-        Use insights from the following data sources (tools): 
-        {", ".join([t.name for t in tools])}.
+Use insights from the following data sources (tools):
+{tool_names}.
 
-        **Important:**  
-        - Be quantitative, specific, and avoid vague terms like "mixed trends".
-        - Highlight growth patterns, risks, and valuation insights.
-        - End with a Markdown table summarizing all key metrics and interpretations.
-        """
+**Important:**
+- Be quantitative, specific, and avoid vague terms like "mixed trends".
+- Highlight growth patterns, risks, and valuation insights.
+- End with a Markdown table summarizing all key metrics and interpretations.
+""".strip()
 
-        # Run the Gemini model
-        result = llm.generate_content(prompt_text)
-
-        # Extract the text from Gemini response
-        report = result.text if result and hasattr(result, "text") else ""
+        response = llm.invoke([HumanMessage(content=prompt_text)])
+        report = getattr(response, "content", str(response))
 
         return {
-            "messages": [prompt_text, report],
+            "messages": [HumanMessage(content=prompt_text), AIMessage(content=report)],
             "fundamentals_report": report,
         }
 
